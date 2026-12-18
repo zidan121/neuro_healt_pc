@@ -315,7 +315,7 @@ def main() -> None:
     print("Platform :", report["system"]["platform"])
     print("Report   :", output.resolve())
     print("\nPemeriksaan selesai. File JSON tersimpan lokal.")
-    input("\nTekan Enter untuk keluar...")
+    run_local_battery_server()
 
 
 if __name__ == "__main__":
