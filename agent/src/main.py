@@ -49,26 +49,33 @@ def as_list(value: Any) -> list:
 
 
 def collect_battery_live() -> dict:
-    """Read battery telemetry from WMI/ACPI, with Win32_Battery fallbacks."""
+    """Read detailed battery telemetry from Windows ACPI/WMI classes."""
+    # SELECT * is intentional: some ACPI WMI providers reject property projections.
     charge = powershell_json(
-        "Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object Name,DeviceID,PNPDeviceID,Manufacturer,SerialNumber,ManufactureDate,Chemistry,DesignCapacity,DesignVoltage,EstimatedChargeRemaining,BatteryStatus,Status | ConvertTo-Json -Compress"
+        "Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object * | ConvertTo-Json -Depth 5 -Compress"
     )
     static = powershell_json(
-        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData -ErrorAction SilentlyContinue | Select-Object DeviceName,ManufactureName,ManufacturerName,SerialNumber,ManufactureDate,DesignedCapacity,DesignedVoltage,Chemistry,UniqueID,ConfiguredCapacity,DefaultAlert1,DefaultAlert2 | ConvertTo-Json -Compress"
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData -ErrorAction SilentlyContinue | Select-Object * | ConvertTo-Json -Depth 5 -Compress"
     )
     full = powershell_json(
-        "Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue | Select-Object FullChargedCapacity | ConvertTo-Json -Compress"
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue | Select-Object * | ConvertTo-Json -Depth 5 -Compress"
     )
     state = powershell_json(
-        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStatus -ErrorAction SilentlyContinue | Select-Object RemainingCapacity,Voltage,ChargeRate,DischargeRate,Charging,Discharging,PowerOnline,Critical | ConvertTo-Json -Compress"
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStatus -ErrorAction SilentlyContinue | Select-Object * | ConvertTo-Json -Depth 5 -Compress"
     )
     cycles = powershell_json(
-        "Get-CimInstance -Namespace root/wmi -ClassName BatteryCycleCount -ErrorAction SilentlyContinue | Select-Object CycleCount | ConvertTo-Json -Compress"
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryCycleCount -ErrorAction SilentlyContinue | Select-Object * | ConvertTo-Json -Depth 5 -Compress"
+    )
+    temperature = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryTemperature -ErrorAction SilentlyContinue | Select-Object * | ConvertTo-Json -Depth 5 -Compress"
+    )
+    runtime = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryRuntime -ErrorAction SilentlyContinue | Select-Object * | ConvertTo-Json -Depth 5 -Compress"
     )
     def first(value: Any) -> dict:
         items = as_list(value)
         return items[0] if items and isinstance(items[0], dict) else {}
-    c, d, f, st, cy = map(first, (charge, static, full, state, cycles))
+    c, d, f, st, cy, temp, rt = map(first, (charge, static, full, state, cycles, temperature, runtime))
     def numeric(value: Any) -> float | None:
         try:
             return float(value) if value not in (None, "") else None
@@ -90,11 +97,17 @@ def collect_battery_live() -> dict:
         8: "Charging low", 9: "Charging critical", 10: "Undefined",
         11: "Partially charged"
     }
-    manufacture_date = d.get("ManufactureDate") or c.get("ManufactureDate")
     chemistry = d.get("Chemistry") or c.get("Chemistry")
+    chemistry_names = {1: "Other", 2: "Unknown", 3: "Lead Acid", 4: "Nickel Cadmium",
+                       5: "Nickel Metal Hydride", 6: "Lithium-ion", 7: "Zinc Air", 8: "Lithium Polymer"}
+    manufacture_date = d.get("ManufactureDate") or c.get("ManufactureDate")
     manufacturer = d.get("ManufactureName") or d.get("ManufacturerName") or c.get("Manufacturer")
     serial_number = d.get("SerialNumber") or c.get("SerialNumber")
     designed_voltage = numeric(d.get("DesignedVoltage")) or numeric(c.get("DesignVoltage"))
+    temperature_raw = numeric(temp.get("Temperature"))
+    # BatteryTemperature is reported in tenths of a Kelvin by the ACPI battery class.
+    temperature_c = round(temperature_raw / 10 - 273.15, 1) if temperature_raw and temperature_raw > 1000 else None
+    estimated_runtime = numeric(c.get("EstimatedRunTime")) or numeric(rt.get("EstimatedRunTime"))
     return {
         "detected": bool(c or d or f or st),
         "name": d.get("DeviceName") or c.get("Name"),
@@ -103,6 +116,7 @@ def collect_battery_live() -> dict:
         "manufacture_date": manufacture_date,
         "device_id": c.get("DeviceID"),
         "chemistry_code": chemistry,
+        "chemistry": chemistry_names.get(chemistry, str(chemistry) if chemistry not in (None, "") else None),
         "unique_id": d.get("UniqueID"),
         "configured_capacity_mwh": numeric(d.get("ConfiguredCapacity")),
         "designed_voltage_mv": designed_voltage,
@@ -125,8 +139,13 @@ def collect_battery_live() -> dict:
         "rate_mw": rate,
         "rate_w": round(rate / 1000, 2) if rate is not None else None,
         "cycle_count": int(cycle_count) if cycle_count is not None else None,
+        "low_battery_capacity_1_mwh": numeric(d.get("DefaultAlert1")),
+        "low_battery_capacity_2_mwh": numeric(d.get("DefaultAlert2")),
+        "critical_bias": numeric(d.get("CriticalBias")),
+        "temperature_c": temperature_c,
+        "estimated_runtime_seconds": estimated_runtime * 60 if estimated_runtime is not None else None,
         "source": "Windows WMI / ACPI firmware",
-        "note": "Data yang tidak dilaporkan firmware/driver akan tetap kosong. Cycle count tidak didukung semua laptop."
+        "note": "WMI membaca properti lengkap dari kelas baterai. Sebagian nilai tetap bergantung pada dukungan firmware dan driver."
     }
 
 
