@@ -9,7 +9,7 @@ Cyber-dark, browser-based laptop and desktop diagnostics with an optional portab
 - Lightweight JavaScript compute benchmark.
 - Local JSON report export and print-to-PDF.
 - Import interface for the portable Agent JSON report.
-- Initial read-only Windows inventory Agent source.
+- Read-only Windows Agent source for WMI/CIM inventory, physical disks, optional reliability counters, battery telemetry, memory modules, graphics, and ACPI thermal zones.
 
 ## Run locally
 Because this is a static website, you can open `index.html` in a browser. For best results, use a local static server:
