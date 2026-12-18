@@ -143,15 +143,24 @@
       const disks=many(hw.physical_disks);
       disks.forEach((d,i)=>parts.push(["Disk "+(i+1),[d.FriendlyName,d.MediaType,d.Size?fmtBytes(Number(d.Size)):"",d.HealthStatus].filter(Boolean).join(" · ")||"Informasi terbatas"]));
       const reliability=many(hw.disk_reliability);
-      reliability.forEach((d,i)=>parts.push(["Disk reliability "+(i+1),["Temperature "+safe(d.Temperature)+"°C","Wear "+safe(d.Wear)+"%","Power-on "+safe(d.PowerOnHours)+" hours"].join(" · ")]));
+      reliability.forEach((d,i)=>{
+        const diskName=d.disk?.FriendlyName||d.disk?.Model||"Disk "+(i+1);
+        const metrics=[];
+        if(d.Temperature!==undefined&&d.Temperature!==null)metrics.push("Temperature "+d.Temperature+"°C");
+        if(d.Wear!==undefined&&d.Wear!==null)metrics.push("Wear "+d.Wear+"%");
+        if(d.PowerOnHours!==undefined&&d.PowerOnHours!==null)metrics.push("Power-on "+d.PowerOnHours+" hours");
+        if(d.ReadErrorsTotal!==undefined&&d.ReadErrorsTotal!==null)metrics.push("Read errors "+d.ReadErrorsTotal);
+        if(d.WriteErrorsTotal!==undefined&&d.WriteErrorsTotal!==null)metrics.push("Write errors "+d.WriteErrorsTotal);
+        parts.push(["Reliability · "+diskName,metrics.length?metrics.join(" · "):"Counter tidak tersedia"]);
+      });
       const graphics=many(hw.graphics);
       graphics.forEach((g,i)=>parts.push(["GPU "+(i+1),[g.Name,g.DriverVersion].filter(Boolean).join(" · ")||"Informasi terbatas"]));
       const battery=one(hw.battery), batteryStatic=one(hw.battery_static), batteryFull=one(hw.battery_full_charge);
       if(battery.EstimatedChargeRemaining!==undefined)parts.push(["Battery level",battery.EstimatedChargeRemaining+"%"]);
-      if(batteryStatic.DesignedCapacity&&batteryFull.FullChargedCapacity){
-        const health=Math.round(Number(batteryFull.FullChargedCapacity)/Number(batteryStatic.DesignedCapacity)*100);
+      if(Number(batteryStatic.DesignedCapacity)>0&&Number(batteryFull.FullChargedCapacity)>0){
+        const ratio=Number(batteryFull.FullChargedCapacity)/Number(batteryStatic.DesignedCapacity)*100;
         parts.push(["Battery full-charge / design",Number(batteryFull.FullChargedCapacity)+" / "+Number(batteryStatic.DesignedCapacity)+" mWh"]);
-        parts.push(["Battery capacity ratio",health+"% (indikasi kapasitas, bukan diagnosis final)"]);
+        parts.push(["Battery capacity ratio",ratio.toFixed(1)+"% (estimasi berdasarkan data firmware; bukan diagnosis final)"]);
       }
       const thermal=many(hw.thermal_zones);
       thermal.forEach((t,i)=>parts.push(["ACPI thermal zone "+(i+1),t.celsius!==undefined?t.celsius+"°C":"Tidak tersedia"]));
@@ -161,7 +170,17 @@
   }
   function download(name,text,type="application/json"){const a=document.createElement("a");const url=URL.createObjectURL(new Blob([text],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   async function importAgent(file){
-    const status=$("#importStatus");try{const raw=await file.text();const data=JSON.parse(raw);if(data.schema!=="neuro-pc-check-report/v1"){throw new Error("Format atau versi laporan tidak dikenali.");}state.importedAgent=data;saveState();status.textContent="Laporan berhasil dimuat secara lokal.";status.style.color="#6ee7b7";renderReport();showView("report");}catch(e){status.textContent="Gagal mengimpor: "+e.message;status.style.color="#fb7185";}
+    const status=$("#importStatus");
+    try{
+      if(!file)throw new Error("Pilih file laporan terlebih dahulu.");
+      if(file.size>5*1024*1024)throw new Error("Ukuran laporan melebihi batas 5 MB.");
+      const data=JSON.parse(await file.text());
+      if(!data||typeof data!=="object"||Array.isArray(data)||data.schema!=="neuro-pc-check-report/v1")throw new Error("Format atau versi laporan tidak dikenali.");
+      if(!data.system||typeof data.system!=="object"||!data.hardware||typeof data.hardware!=="object")throw new Error("Struktur laporan tidak lengkap.");
+      state.importedAgent=data;saveState();
+      status.textContent="Laporan berhasil dimuat secara lokal. Periksa kembali data sebelum membagikannya.";
+      status.style.color="#6ee7b7";renderReport();showView("report");
+    }catch(e){status.textContent="Gagal mengimpor: "+e.message;status.style.color="#fb7185";}
   }
   const STORAGE_KEY="neuro-pc-check:v1";
   function saveState(){
@@ -193,7 +212,7 @@
     renderReport();
     $$("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
     $("#startScan").addEventListener("click",runScan);$("#quickScan").addEventListener("click",runScan);$("#diagScan").addEventListener("click",async()=>{await runScan();showView("diagnostics");});
-    $("#refreshInfo").addEventListener("click",async()=>{let i=collectInfo();await collectStorage(i);await collectBattery(i);state.lastScan=i;updateSnapshot(i);renderInfo();});
+    $("#refreshInfo").addEventListener("click",async()=>{let i=collectInfo();await collectStorage(i);await collectBattery(i);state.lastScan=i;saveState();updateSnapshot(i);renderInfo();});
     $("#runBenchmark").addEventListener("click",benchmark);
     $("#exportJson").addEventListener("click",()=>download("neuro-pc-check-report.json",JSON.stringify(reportObject(),null,2)));
     $("#printReport").addEventListener("click",()=>{renderReport();showView("report");window.print();});
