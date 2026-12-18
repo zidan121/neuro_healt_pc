@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import platform
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import socket
 import subprocess
 import sys
@@ -15,6 +17,9 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = "neuro-pc-check-report/v1"
+AGENT_VERSION = "0.5.0"
+BATTERY_AGENT_PORT = 8765
+ALLOWED_ORIGINS = {"https://zidan121.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -41,6 +46,112 @@ def as_list(value: Any) -> list:
     if value is None:
         return []
     return value if isinstance(value, list) else [value]
+
+
+def collect_battery_live() -> dict:
+    """Read battery telemetry only; missing firmware fields remain unknown."""
+    charge = powershell_json(
+        "Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object Name,EstimatedChargeRemaining,BatteryStatus | ConvertTo-Json -Compress"
+    )
+    design = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData -ErrorAction SilentlyContinue | Select-Object DesignedCapacity,DesignedVoltage,Chemistry | ConvertTo-Json -Compress"
+    )
+    full = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue | Select-Object FullChargedCapacity | ConvertTo-Json -Compress"
+    )
+    state = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStatus -ErrorAction SilentlyContinue | Select-Object RemainingCapacity,Charging,Discharging,PowerOnline,Voltage | ConvertTo-Json -Compress"
+    )
+    cycles = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryCycleCount -ErrorAction SilentlyContinue | Select-Object CycleCount | ConvertTo-Json -Compress"
+    )
+    def first(value: Any) -> dict:
+        items = as_list(value)
+        return items[0] if items and isinstance(items[0], dict) else {}
+    c, d, f, st, cy = map(first, (charge, design, full, state, cycles))
+    designed = d.get("DesignedCapacity")
+    charged = f.get("FullChargedCapacity")
+    try:
+        designed = float(designed) if designed not in (None, "") else None
+    except (TypeError, ValueError):
+        designed = None
+    try:
+        charged = float(charged) if charged not in (None, "") else None
+    except (TypeError, ValueError):
+        charged = None
+    health = round(charged / designed * 100, 1) if designed and charged is not None and designed > 0 else None
+    cycle_count = cy.get("CycleCount")
+    try:
+        cycle_count = int(cycle_count) if cycle_count not in (None, "") else None
+    except (TypeError, ValueError):
+        cycle_count = None
+    return {
+        "detected": bool(c or d or f or st),
+        "name": c.get("Name"),
+        "charge_percent": c.get("EstimatedChargeRemaining"),
+        "battery_status_code": c.get("BatteryStatus"),
+        "charging": st.get("Charging"),
+        "discharging": st.get("Discharging"),
+        "power_online": st.get("PowerOnline"),
+        "remaining_capacity_mwh": st.get("RemainingCapacity"),
+        "design_capacity_mwh": designed,
+        "full_charge_capacity_mwh": charged,
+        "health_percent": health,
+        "wear_percent": round(100 - health, 1) if health is not None else None,
+        "cycle_count": cycle_count,
+        "source": "Windows WMI / ACPI firmware",
+        "note": "Nilai hanya tersedia jika firmware dan driver mengekspos data baterai."
+    }
+
+
+class BatteryRequestHandler(BaseHTTPRequestHandler):
+    def _cors(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._cors()
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        if self.path not in ("/api/status", "/api/battery"):
+            self.send_error(404)
+            return
+        if self.path == "/api/status":
+            payload = {"ok": True, "product": "NEURO PC CHECK Agent", "agent_version": AGENT_VERSION}
+        else:
+            payload = {"ok": True, "generated_at": datetime.now(timezone.utc).isoformat(), "battery": collect_battery_live()}
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self._cors()
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        return
+
+
+def run_local_battery_server() -> None:
+    server = ThreadingHTTPServer(("127.0.0.1", BATTERY_AGENT_PORT), BatteryRequestHandler)
+    server.daemon_threads = True
+    print("\\nLocal battery bridge aktif: http://127.0.0.1:8765")
+    print("Biarkan jendela Agent terbuka saat menggunakan fitur Kesehatan Baterai.")
+    print("Tekan Ctrl+C untuk menghentikan Agent.")
+    try:
+        server.serve_forever(poll_interval=0.5)
+    except KeyboardInterrupt:
+        print("\\nMenghentikan NEURO PC CHECK Agent...")
+    finally:
+        server.server_close()
 
 
 def collect_windows() -> dict:
@@ -167,7 +278,7 @@ def main() -> None:
     report = {
         "schema": SCHEMA,
         "product": "NEURO PC CHECK Agent",
-        "agent_version": "0.4.0",
+        "agent_version": AGENT_VERSION,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "system": {
             "computer_name": socket.gethostname(),
