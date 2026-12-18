@@ -1,18 +1,17 @@
-"""NEURO PC CHECK Portable launcher.
+"""NEURO PC CHECK native desktop window (portable Windows build).
 
-Starts a loopback-only local web server and opens the bundled UI in the default browser.
-No installation, account, cloud upload, or external server is required.
+The UI is bundled locally and rendered inside an application window using WebView2.
+No external browser tab is opened and no remote website is required.
 """
 from __future__ import annotations
 
-import os
 import sys
 import threading
-import time
-import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from functools import partial
+
+import webview
 
 
 def bundled_root() -> Path:
@@ -29,36 +28,31 @@ class QuietHandler(SimpleHTTPRequestHandler):
 def main() -> None:
     root = bundled_root()
     if not (root / "index.html").is_file():
-        print("File aplikasi tidak ditemukan. Ekstrak ulang paket portable.")
-        input("Tekan Enter untuk keluar...")
-        return
+        raise FileNotFoundError("File aplikasi index.html tidak ditemukan di paket portable.")
 
     handler = partial(QuietHandler, directory=str(root))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     server.daemon_threads = True
-    port = server.server_address[1]
-    url = f"http://127.0.0.1:{port}/index.html"
-
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/index.html"
 
-    print("=" * 58)
-    print("  NEURO PC CHECK PORTABLE")
-    print("=" * 58)
-    print("Aplikasi berjalan hanya di komputer ini.")
-    print(f"Alamat lokal : {url}")
-    print("Browser akan dibuka otomatis.")
-    print("Jangan tutup jendela ini selama aplikasi digunakan.")
-    print("Tekan Ctrl+C pada jendela ini untuk menutup aplikasi.")
-    print("=" * 58)
+    print("NEURO PC CHECK berjalan di jendela desktop lokal.")
+    print("Tutup jendela aplikasi untuk keluar.")
 
     try:
-        time.sleep(0.8)
-        webbrowser.open(url, new=2)
-        while thread.is_alive():
-            time.sleep(1)
-    except KeyboardInterrupt:
-        print("\nMenutup NEURO PC CHECK...")
+        webview.create_window(
+            "NEURO PC CHECK",
+            url,
+            width=1440,
+            height=920,
+            min_size=(1024, 680),
+            resizable=True,
+            text_select=True,
+            background_color="#07111f",
+        )
+        # Edge WebView2 is embedded in the app window; no browser tab is opened.
+        webview.start(gui="edgechromium", debug=False)
     finally:
         server.shutdown()
         server.server_close()
