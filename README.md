@@ -49,3 +49,7 @@ The executable will be created at `agent/dist/NEURO-PC-CHECK-Agent.exe`. The bui
 2. Expand Windows Agent hardware collection and report validation.
 3. Add trustworthy health scoring only when sufficient evidence exists.
 4. Add report comparison and guided upgrade recommendations.
+
+
+## Download the portable Windows Agent
+A GitHub Actions workflow builds the Windows executable whenever files under `agent/` change. Open the repository's **Actions** tab, select **Build Portable Windows Agent**, open the latest successful run, and download the `NEURO-PC-CHECK-Agent-Windows` artifact. The artifact is a ZIP containing the EXE and is retained for 30 days.
