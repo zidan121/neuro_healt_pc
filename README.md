@@ -56,3 +56,15 @@ The executable will be created at `agent/dist/NEURO-PC-CHECK-Agent.exe`. The bui
 
 ## Download the portable Windows Agent
 A GitHub Actions workflow builds the Windows executable whenever files under `agent/` change. Open the repository's **Actions** tab, select **Build Portable Windows Agent**, open the latest successful run, and download the `NEURO-PC-CHECK-Agent-Windows` artifact. The artifact is a ZIP containing the EXE and is retained for 30 days.
+
+## Build and download the full portable application
+
+The **NEURO PC CHECK Portable App** bundles the dashboard, 20-check workspace, CSS, and JavaScript into a single Windows executable. It starts a local-only web server on 127.0.0.1 and opens the interface in the default browser. It does not install a service or upload diagnostic data.
+
+1. Open the repository **Actions** tab.
+2. Select **Build NEURO PC CHECK Portable App** and open the latest successful run.
+3. Download the artifact **NEURO-PC-CHECK-Portable-Windows**.
+4. Extract the ZIP and run `NEURO-PC-CHECK.exe`.
+5. Keep its console window open while using the app. Press Ctrl+C in that window to close it.
+
+The portable app uses the browser's supported hardware APIs. Checks that require Windows-only hardware access (for example SMART disk health or detailed battery wear) remain unavailable until a separate native diagnostic module is added.
