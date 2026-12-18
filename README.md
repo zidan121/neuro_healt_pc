@@ -3,6 +3,9 @@
 Cyber-dark, browser-based laptop and desktop diagnostics with an optional portable Windows companion.
 
 ## Current features
+- Dedicated 20-check laptop inspection workspace (`features.html`): the 10 core checks and 10 additional diagnostic/service tools.
+- Interactive keyboard, camera preview, screen color, speaker tone, Wi-Fi status, supported Bluetooth device discovery, port checklist, and service history.
+- Local checklist status, progress summary, JSON export, and print-to-PDF.
 - Responsive Cyber Dark dashboard.
 - Browser-visible device information (with browser privacy limitations).
 - Quick diagnostics for browser, memory hints, storage quota, WebGL, battery API, and network status.
