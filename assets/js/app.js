@@ -131,6 +131,9 @@
       parts.push(["Agent computer",computer.Name||agent.system?.computer_name||"Windows device"]);
       if(computer.Manufacturer||computer.Model)parts.push(["Manufacturer / model",[computer.Manufacturer,computer.Model].filter(Boolean).join(" ")]);
       if(os.Caption)parts.push(["Windows",os.Caption+" · "+safe(os.OSArchitecture)]);
+      const board=one(hw.motherboard), bios=one(hw.bios);
+      if(board.Manufacturer||board.Product)parts.push(["Motherboard",[board.Manufacturer,board.Product,board.Version].filter(Boolean).join(" · ")]);
+      if(bios.Manufacturer||bios.SMBIOSBIOSVersion)parts.push(["BIOS",[bios.Manufacturer,bios.SMBIOSBIOSVersion].filter(Boolean).join(" · ")]);
       if(cpu.Name)parts.push(["Processor",cpu.Name]);
       if(cpu.NumberOfCores)parts.push(["CPU cores",cpu.NumberOfCores+" cores · "+safe(cpu.NumberOfLogicalProcessors)+" threads"]);
       const modules=many(hw.memory_modules);
@@ -153,6 +156,12 @@
         if(d.WriteErrorsTotal!==undefined&&d.WriteErrorsTotal!==null)metrics.push("Write errors "+d.WriteErrorsTotal);
         parts.push(["Reliability · "+diskName,metrics.length?metrics.join(" · "):"Counter tidak tersedia"]);
       });
+      const volumes=many(hw.volumes);
+      volumes.forEach((v,i)=>{
+        const size=Number(v.Size), free=Number(v.SizeRemaining);
+        const used=size>0?Math.max(0,Math.min(100,(size-free)/size*100)):null;
+        parts.push(["Volume "+safe(v.DriveLetter),[v.FileSystemLabel,v.FileSystem,Number.isFinite(size)&&size>0?fmtBytes(size):"",Number.isFinite(free)&&free>=0?"Free "+fmtBytes(free):"",used!==null?"Used "+used.toFixed(1)+"%":""].filter(Boolean).join(" · ")||"Informasi terbatas"]);
+      });
       const graphics=many(hw.graphics);
       graphics.forEach((g,i)=>parts.push(["GPU "+(i+1),[g.Name,g.DriverVersion].filter(Boolean).join(" · ")||"Informasi terbatas"]));
       const battery=one(hw.battery), batteryStatic=one(hw.battery_static), batteryFull=one(hw.battery_full_charge);
@@ -161,6 +170,7 @@
         const ratio=Number(batteryFull.FullChargedCapacity)/Number(batteryStatic.DesignedCapacity)*100;
         parts.push(["Battery full-charge / design",Number(batteryFull.FullChargedCapacity)+" / "+Number(batteryStatic.DesignedCapacity)+" mWh"]);
         parts.push(["Battery capacity ratio",ratio.toFixed(1)+"% (estimasi berdasarkan data firmware; bukan diagnosis final)"]);
+        parts.push(["Battery interpretation","Perbandingan kapasitas full-charge terhadap design capacity. Nilai dipengaruhi firmware, kalibrasi, dan kondisi baterai; bukan hasil uji runtime."]);
       }
       const thermal=many(hw.thermal_zones);
       thermal.forEach((t,i)=>parts.push(["ACPI thermal zone "+(i+1),t.celsius!==undefined?t.celsius+"°C":"Tidak tersedia"]));
