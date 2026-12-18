@@ -9,6 +9,7 @@ import json
 import platform
 import socket
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -137,7 +138,7 @@ def main() -> None:
     report = {
         "schema": SCHEMA,
         "product": "NEURO PC CHECK Agent",
-        "agent_version": "0.3.0",
+        "agent_version": "0.3.1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "system": {
             "computer_name": socket.gethostname(),
@@ -162,7 +163,8 @@ def main() -> None:
             "Review the JSON before sharing it; it includes a computer name and hardware inventory."
         ]
     }
-    output = Path.cwd() / "diagnostic-report.json"
+    app_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+    output = app_dir / "diagnostic-report.json"
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print("\nNEURO PC CHECK Agent")
     print("====================")
