@@ -24,24 +24,25 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install PyInstaller
-        run: python -m pip install --upgrade pip pyinstaller
-      - name: Build portable application
+      - name: Install desktop runtime and packager
+        run: python -m pip install --upgrade pip pyinstaller pywebview
+      - name: Build native-window portable application
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --onefile --console --name NEURO-PC-CHECK --add-data "index.html;." --add-data "features.html;." --add-data "assets;assets" portable-app/launcher.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name NEURO-PC-CHECK --collect-all webview --collect-all clr_loader --collect-all pythonnet --add-data "index.html;." --add-data "features.html;." --add-data "assets;assets" portable-app/launcher.py
       - name: Package portable application
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
           Copy-Item dist/NEURO-PC-CHECK.exe package/
           @'
-          NEURO PC CHECK PORTABLE
-          1. Jalankan NEURO-PC-CHECK.exe.
-          2. Browser akan terbuka otomatis.
-          3. Biarkan jendela hitam aplikasi tetap terbuka.
-          4. Tutup aplikasi dengan Ctrl+C pada jendela hitam.
-          Data laporan disimpan melalui browser di komputer ini.
+          NEURO PC CHECK - APLIKASI DESKTOP PORTABLE
+          1. Ekstrak ZIP ke folder pilihan.
+          2. Jalankan NEURO-PC-CHECK.exe.
+          3. Aplikasi terbuka dalam jendela sendiri, bukan tab Chrome.
+          4. Tutup jendela NEURO PC CHECK untuk keluar.
+          Persyaratan: Windows 10/11 dengan Microsoft Edge WebView2 Runtime.
+          Tidak perlu instalasi aplikasi NEURO PC CHECK.
           '@ | Set-Content package/PETUNJUK.txt
           Compress-Archive -Path package/* -DestinationPath NEURO-PC-CHECK-Portable-Windows.zip -Force
       - name: Upload portable package
