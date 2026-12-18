@@ -1,70 +1,151 @@
 """NEURO PC CHECK portable Windows agent.
-Read-only inventory. Writes a local JSON report; does not upload telemetry.
+
+Read-only hardware inventory. Creates a local JSON file and never uploads telemetry.
+Some Windows firmware/drivers do not expose SMART, battery capacity, or thermal sensors.
 """
 from __future__ import annotations
+
 import json
-import os
 import platform
 import socket
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 SCHEMA = "neuro-pc-check-report/v1"
+HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
-def powershell_json(command: str):
+
+def powershell_json(command: str, timeout: int = 25) -> Any:
+    """Run a read-only PowerShell query and decode its JSON output."""
     try:
         result = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
-            capture_output=True, text=True, timeout=20,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-Command", command],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            creationflags=HIDDEN,
         )
         if result.returncode != 0 or not result.stdout.strip():
             return None
-        return json.loads(result.stdout)
-    except Exception:
+        return json.loads(result.stdout.lstrip("\ufeff"))
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
         return None
 
-def collect_windows():
+
+def as_list(value: Any) -> list:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def collect_windows() -> dict:
     if platform.system() != "Windows":
         return {"warning": "Agent ini dirancang untuk Windows."}
-    computer = powershell_json("Get-CimInstance Win32_ComputerSystem | Select-Object Manufacturer,Model,Name,TotalPhysicalMemory | ConvertTo-Json -Compress")
-    cpu = powershell_json("Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed | ConvertTo-Json -Compress")
-    os_info = powershell_json("Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber,OSArchitecture,LastBootUpTime,FreePhysicalMemory,TotalVisibleMemorySize | ConvertTo-Json -Compress")
-    disks = powershell_json("Get-CimInstance Win32_DiskDrive | Select-Object Model,MediaType,Size,Status,InterfaceType | ConvertTo-Json -Compress")
-    video = powershell_json("Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,AdapterRAM | ConvertTo-Json -Compress")
-    battery = powershell_json("Get-CimInstance Win32_Battery | Select-Object Name,EstimatedChargeRemaining,BatteryStatus,DesignCapacity,FullChargeCapacity | ConvertTo-Json -Compress")
-    memory_modules = powershell_json("Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer,PartNumber,Capacity,Speed | ConvertTo-Json -Compress")
+
+    computer = powershell_json(
+        "Get-CimInstance Win32_ComputerSystem | Select-Object Manufacturer,Model,Name,TotalPhysicalMemory | ConvertTo-Json -Compress"
+    )
+    cpu = powershell_json(
+        "Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed | ConvertTo-Json -Compress"
+    )
+    os_info = powershell_json(
+        "Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber,OSArchitecture,LastBootUpTime,FreePhysicalMemory,TotalVisibleMemorySize | ConvertTo-Json -Compress"
+    )
+    disks = powershell_json(
+        "Get-CimInstance Win32_DiskDrive | Select-Object Model,MediaType,Size,Status,InterfaceType | ConvertTo-Json -Compress"
+    )
+    physical_disks = powershell_json(
+        "Get-PhysicalDisk -ErrorAction SilentlyContinue | Select-Object FriendlyName,MediaType,HealthStatus,OperationalStatus,Size,BusType | ConvertTo-Json -Compress"
+    )
+    # Optional; many USB bridges and storage drivers do not expose reliability counters.
+    disk_reliability = powershell_json(
+        "Get-PhysicalDisk -ErrorAction SilentlyContinue | ForEach-Object { try { Get-StorageReliabilityCounter -PhysicalDisk $_ -ErrorAction Stop | Select-Object Temperature,Wear,PowerOnHours,ReadErrorsTotal,WriteErrorsTotal } catch {} } | ConvertTo-Json -Compress"
+    )
+    video = powershell_json(
+        "Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,AdapterRAM,VideoModeDescription | ConvertTo-Json -Compress"
+    )
+    battery = powershell_json(
+        "Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object Name,EstimatedChargeRemaining,BatteryStatus | ConvertTo-Json -Compress"
+    )
+    battery_static = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData -ErrorAction SilentlyContinue | Select-Object DesignedCapacity,DesignedVoltage,Chemistry | ConvertTo-Json -Compress"
+    )
+    battery_full = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue | Select-Object FullChargedCapacity | ConvertTo-Json -Compress"
+    )
+    battery_status = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStatus -ErrorAction SilentlyContinue | Select-Object RemainingCapacity,Charging,Discharging,PowerOnline,Voltage | ConvertTo-Json -Compress"
+    )
+    memory_modules = powershell_json(
+        "Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer,PartNumber,Capacity,Speed,ConfiguredClockSpeed,FormFactor | ConvertTo-Json -Compress"
+    )
+    # ACPI zones are not necessarily CPU core temperatures.
+    raw_thermal = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object InstanceName,CurrentTemperature | ConvertTo-Json -Compress"
+    )
+    thermal_zones = []
+    for zone in as_list(raw_thermal):
+        try:
+            raw = float(zone.get("CurrentTemperature"))
+            thermal_zones.append({
+                "source": "ACPI thermal zone",
+                "instance": zone.get("InstanceName"),
+                "celsius": round(raw / 10.0 - 273.15, 1),
+                "warning": "Bukan pembacaan suhu CPU core yang terjamin."
+            })
+        except (TypeError, ValueError, AttributeError):
+            continue
+
     return {
-        "computer": computer, "cpu": cpu, "os": os_info,
-        "physical_disks": disks, "graphics": video,
-        "battery": battery, "memory_modules": memory_modules,
-        "note": "WMI/CIM values depend on hardware, firmware, permissions, and driver support. Missing values are not proof of failure."
+        "computer": computer,
+        "cpu": cpu,
+        "os": os_info,
+        "physical_disks": as_list(physical_disks),
+        "disk_inventory": as_list(disks),
+        "disk_reliability": as_list(disk_reliability),
+        "graphics": as_list(video),
+        "battery": as_list(battery),
+        "battery_static": as_list(battery_static),
+        "battery_full_charge": as_list(battery_full),
+        "battery_status": as_list(battery_status),
+        "memory_modules": as_list(memory_modules),
+        "thermal_zones": thermal_zones,
+        "note": (
+            "WMI/CIM values depend on hardware, firmware, Windows version, and driver support. "
+            "Missing values are unknown, not proof of failure. Generic disk HealthStatus is not a full SMART diagnosis."
+        )
     }
 
-def main():
+
+def main() -> None:
     report = {
         "schema": SCHEMA,
         "product": "NEURO PC CHECK Agent",
-        "agent_version": "0.1.0",
+        "agent_version": "0.2.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "system": {
             "computer_name": socket.gethostname(),
             "platform": platform.platform(),
             "architecture": platform.machine(),
-            "python_version": platform.python_version()
         },
         "hardware": collect_windows(),
         "privacy": {
             "read_only": True,
             "uploaded": False,
-            "contains_personal_files": False
+            "contains_personal_files": False,
+            "serial_numbers_included": False,
         },
         "limitations": [
-            "SMART health and temperature are not inferred from generic disk status.",
+            "SMART/reliability counters are optional and may be unavailable, especially through USB bridges.",
+            "ACPI thermal zones are not guaranteed to represent CPU core temperature.",
             "Battery design/full-charge capacity may be unavailable from firmware.",
-            "GPU memory values may be inaccurate on some systems.",
-            "A qualified technician should verify suspected hardware faults."
+            "GPU memory values reported by WMI may be inaccurate on some systems.",
+            "No component is declared healthy or faulty solely because a field is missing.",
+            "Review the JSON before sharing it; it includes a computer name and hardware inventory."
         ]
     }
     output = Path.cwd() / "diagnostic-report.json"
@@ -73,9 +154,10 @@ def main():
     print("====================")
     print("Computer :", report["system"]["computer_name"])
     print("Platform :", report["system"]["platform"])
-    print("Report   :", output)
+    print("Report   :", output.resolve())
     print("\nPemeriksaan selesai. File JSON tersimpan lokal.")
     input("\nTekan Enter untuk keluar...")
+
 
 if __name__ == "__main__":
     main()
