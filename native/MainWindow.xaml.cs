@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Management;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
@@ -49,7 +50,7 @@ public partial class MainWindow : Window
                 result = "Dua nada uji Windows telah diputar. Pastikan suara terdengar jelas dan tidak pecah."; break;
             case "Tes kamera":
                 result = "Kamera Windows akan dibuka untuk pratinjau langsung. Aplikasi native ini belum menyematkan stream kamera internal.";
-                try { Process.Start(new ProcessStartInfo("microsoft.windows.camera:", UseShellExecute = true)); } catch { result += "\\nAplikasi Kamera Windows tidak dapat dibuka."; }
+                try { Process.Start(new ProcessStartInfo("microsoft.windows.camera:") { UseShellExecute = true }); } catch { result += "\\nAplikasi Kamera Windows tidak dapat dibuka."; }
                 break;
             default: result = item.Name switch
             {
@@ -190,9 +191,9 @@ public sealed class ScreenTestWindow : Window
     public ScreenTestWindow()
     {
         Title = "Tes Layar — NEURO PC CHECK"; WindowStyle = WindowStyle.None; WindowState = WindowState.Maximized; Background = Brushes.White; Cursor = System.Windows.Input.Cursors.None; Content = label; SetColor();
-        PreviewKeyDown += KeyDown; MouseLeftButtonDown += (_,_) => Next();
+        PreviewKeyDown += OnPreviewKeyDown; MouseLeftButtonDown += (_,_) => Next();
     }
     private void SetColor() { Background = (Brush)new BrushConverter().ConvertFromString(colors[index])!; label.Text = $"{index+1}/{colors.Length} • Klik / panah kanan untuk lanjut • Escape keluar"; label.Foreground = index is 0 or 3 or 5 or 7 ? Brushes.Black : Brushes.White; }
     private void Next() { index = (index + 1) % colors.Length; SetColor(); }
-    private void KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) Close(); else if (e.Key == Key.Right || e.Key == Key.Space) Next(); else if (e.Key == Key.Left) { index = (index - 1 + colors.Length) % colors.Length; SetColor(); } }
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) Close(); else if (e.Key == Key.Right || e.Key == Key.Space) Next(); else if (e.Key == Key.Left) { index = (index - 1 + colors.Length) % colors.Length; SetColor(); } }
 }
