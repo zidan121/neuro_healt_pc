@@ -167,21 +167,115 @@ public sealed class CheckItem : System.ComponentModel.INotifyPropertyChanged
 
 public sealed class KeyboardTestWindow : Window
 {
-    private readonly TextBlock display = new() { FontSize = 22, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(20) };
+    private readonly Dictionary<Key, Border> keyCaps = new();
+    private readonly TextBlock status = new() { FontSize = 15, Foreground = Brushes.LightSkyBlue, Margin = new Thickness(18, 8, 18, 8) };
     private readonly HashSet<Key> pressed = new();
     public string ResultText { get; private set; } = "Tes keyboard ditutup.";
+
     public KeyboardTestWindow()
     {
-        Title = "Tes Keyboard — NEURO PC CHECK"; Width = 850; Height = 520; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = new SolidColorBrush(Color.FromRgb(10,16,32)); Foreground = Brushes.White;
-        var root = new StackPanel(); root.Children.Add(new TextBlock { Text = "TEKAN TOMBOL KEYBOARD", FontSize = 24, FontWeight = FontWeights.Bold, Foreground = Brushes.DeepSkyBlue, Margin = new Thickness(20,20,20,0) });
-        root.Children.Add(new TextBlock { Text = "Tombol yang terdeteksi akan tercatat. Tekan Escape untuk menutup.", Margin = new Thickness(20,8,20,0) }); root.Children.Add(display);
-        var close = new Button { Content = "Selesai", Width = 120, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(20) }; close.Click += (_,_) => Close(); root.Children.Add(close); Content = root;
-        PreviewKeyDown += OnDown; PreviewKeyUp += OnUp;
-    }
-    private void OnDown(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) { Close(); return; } var k = e.Key == Key.System ? e.SystemKey : e.Key; pressed.Add(k); display.Text = "Tombol terdeteksi:\n" + string.Join(", ", pressed.OrderBy(x => x.ToString()).Select(x => x.ToString())); e.Handled = true; }
-    private void OnUp(object sender, KeyEventArgs e) { }
-}
+        Title = "Tes Keyboard — NEURO PC CHECK";
+        Width = 1050; Height = 570; MinWidth = 850; MinHeight = 500;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = new SolidColorBrush(Color.FromRgb(10, 16, 32));
+        Foreground = Brushes.White;
+        Focusable = true;
 
+        var root = new DockPanel { LastChildFill = true, Margin = new Thickness(18) };
+        var heading = new StackPanel();
+        heading.Children.Add(new TextBlock { Text = "TES KEYBOARD", FontSize = 25, FontWeight = FontWeights.Bold, Foreground = Brushes.DeepSkyBlue });
+        heading.Children.Add(new TextBlock { Text = "Tekan setiap tombol pada keyboard fisik. Tombol yang terdeteksi akan berubah warna.", Margin = new Thickness(0, 5, 0, 0), Foreground = Brushes.LightGray });
+        heading.Children.Add(status);
+        DockPanel.SetDock(heading, Dock.Top); root.Children.Add(heading);
+
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+        var clear = new Button { Content = "Reset", Width = 100, Height = 34, Margin = new Thickness(0, 0, 10, 0) };
+        clear.Click += (_, _) => { pressed.Clear(); foreach (var cap in keyCaps.Values) SetCapState(cap, false); UpdateStatus(); Focus(); };
+        var close = new Button { Content = "Selesai", Width = 110, Height = 34 };
+        close.Click += (_, _) => Close();
+        footer.Children.Add(clear); footer.Children.Add(close);
+        DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
+
+        var keyboard = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        string[][] rows =
+        {
+            new[] { "ESC","F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12","PRT","DEL" },
+            new[] { "`","1","2","3","4","5","6","7","8","9","0","-","=","BACK","HOME" },
+            new[] { "TAB","Q","W","E","R","T","Y","U","I","O","P","[","]","\\","PGUP" },
+            new[] { "CAPS","A","S","D","F","G","H","J","K","L",";","'","ENTER","PGDN" },
+            new[] { "SHIFT","Z","X","C","V","B","N","M",",",".","/","SHIFT","UP","END" },
+            new[] { "CTRL","WIN","ALT","SPACE","ALT","CTRL","LEFT","DOWN","RIGHT" }
+        };
+        foreach (var row in rows)
+        {
+            var line = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 3) };
+            foreach (var label in row)
+            {
+                double width = label switch { "SPACE" => 300, "BACK" or "ENTER" or "SHIFT" or "CAPS" or "CTRL" or "TAB" => 82, "PRT" or "HOME" or "PGUP" or "PGDN" or "END" or "LEFT" or "RIGHT" or "DOWN" or "UP" => 52, _ => 48 };
+                var cap = new Border
+                {
+                    Width = width, Height = 43, Margin = new Thickness(3), CornerRadius = new CornerRadius(5),
+                    Background = new SolidColorBrush(Color.FromRgb(25, 43, 65)),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(55, 82, 112)), BorderThickness = new Thickness(1),
+                    Child = new TextBlock { Text = label, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center }
+                };
+                line.Children.Add(cap);
+                var mapped = MapLabel(label);
+                if (mapped.HasValue) keyCaps[mapped.Value] = cap;
+            }
+            keyboard.Children.Add(line);
+        }
+        root.Children.Add(keyboard);
+        Content = root;
+
+        PreviewKeyDown += OnDown;
+        PreviewKeyUp += OnUp;
+        Loaded += (_, _) => Focus();
+        Deactivated += (_, _) => { };
+    }
+
+    private static Key? MapLabel(string label) => label switch
+    {
+        "ESC" => Key.Escape, "BACK" => Key.Back, "TAB" => Key.Tab, "CAPS" => Key.CapsLock,
+        "ENTER" => Key.Enter, "SHIFT" => Key.LeftShift, "CTRL" => Key.LeftCtrl, "ALT" => Key.LeftAlt,
+        "WIN" => Key.LWin, "SPACE" => Key.Space, "UP" => Key.Up, "DOWN" => Key.Down,
+        "LEFT" => Key.Left, "RIGHT" => Key.Right, "DEL" => Key.Delete, "HOME" => Key.Home,
+        "END" => Key.End, "PGUP" => Key.PageUp, "PGDN" => Key.PageDown,
+        "PRT" => Key.PrintScreen, "`" => Key.Oem3, "-" => Key.OemMinus, "=" => Key.OemPlus,
+        "[" => Key.OemOpenBrackets, "]" => Key.OemCloseBrackets, "\\" => Key.Oem5,
+        ";" => Key.Oem1, "'" => Key.OemQuotes, "," => Key.OemComma, "." => Key.OemPeriod, "/" => Key.Oem2,
+        "F1" => Key.F1, "F2" => Key.F2, "F3" => Key.F3, "F4" => Key.F4, "F5" => Key.F5, "F6" => Key.F6,
+        "F7" => Key.F7, "F8" => Key.F8, "F9" => Key.F9, "F10" => Key.F10, "F11" => Key.F11, "F12" => Key.F12,
+        _ when label.Length == 1 && label[0] >= 'A' && label[0] <= 'Z' => (Key)Enum.Parse(typeof(Key), label),
+        _ when label.Length == 1 && label[0] >= '0' && label[0] <= '9' => (Key)Enum.Parse(typeof(Key), "D" + label),
+        _ => null
+    };
+
+    private void OnDown(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Escape) { Close(); e.Handled = true; return; }
+        pressed.Add(key);
+        if (keyCaps.TryGetValue(key, out var cap)) SetCapState(cap, true);
+        status.Text = $"Tombol terdeteksi: {pressed.Count} • Terakhir: {key}";
+        e.Handled = true;
+    }
+
+    private void OnUp(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (keyCaps.TryGetValue(key, out var cap)) SetCapState(cap, false);
+        e.Handled = true;
+    }
+
+    private static void SetCapState(Border cap, bool down)
+    {
+        cap.Background = new SolidColorBrush(down ? Color.FromRgb(14, 165, 110) : Color.FromRgb(25, 43, 65));
+        cap.BorderBrush = new SolidColorBrush(down ? Color.FromRgb(74, 222, 128) : Color.FromRgb(55, 82, 112));
+    }
+
+    private void UpdateStatus() => status.Text = "Tekan tombol keyboard satu per satu untuk menguji.";
+}
 public sealed class ScreenTestWindow : Window
 {
     private readonly string[] colors = { "#FFFFFF","#000000","#FF0000","#00FF00","#0000FF","#00FFFF","#FF00FF","#FFFF00","#808080","#202020","#C0C0C0" };
