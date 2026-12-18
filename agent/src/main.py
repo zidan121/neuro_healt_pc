@@ -102,7 +102,7 @@ def collect_windows() -> dict:
         "Get-NetAdapter -ErrorAction SilentlyContinue | Select-Object Name,InterfaceDescription,Status,MacAddress,LinkSpeed,MediaType | ConvertTo-Json -Compress"
     )
     wifi_profiles = powershell_json(
-        "netsh wlan show interfaces"
+        "netsh wlan show interfaces | Out-String | ConvertTo-Json -Compress"
     )
     bluetooth_devices = powershell_json(
         "Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue | Select-Object FriendlyName,Status,InstanceId | ConvertTo-Json -Compress"
