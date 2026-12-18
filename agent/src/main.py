@@ -49,18 +49,18 @@ def as_list(value: Any) -> list:
 
 
 def collect_battery_live() -> dict:
-    """Read battery telemetry only; missing firmware fields remain unknown."""
+    """Read BatteryInfoView-style telemetry exposed by Windows WMI/ACPI."""
     charge = powershell_json(
-        "Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object Name,EstimatedChargeRemaining,BatteryStatus | ConvertTo-Json -Compress"
+        "Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object Name,DeviceID,PNPDeviceID,EstimatedChargeRemaining,BatteryStatus,Status | ConvertTo-Json -Compress"
     )
-    design = powershell_json(
-        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData -ErrorAction SilentlyContinue | Select-Object DesignedCapacity,DesignedVoltage,Chemistry | ConvertTo-Json -Compress"
+    static = powershell_json(
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData -ErrorAction SilentlyContinue | Select-Object DeviceName,ManufactureName,SerialNumber,ManufactureDate,DesignedCapacity,DesignedVoltage,Chemistry,UniqueID,ConfiguredCapacity,DefaultAlert1,DefaultAlert2 | ConvertTo-Json -Compress"
     )
     full = powershell_json(
         "Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue | Select-Object FullChargedCapacity | ConvertTo-Json -Compress"
     )
     state = powershell_json(
-        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStatus -ErrorAction SilentlyContinue | Select-Object RemainingCapacity,Charging,Discharging,PowerOnline,Voltage | ConvertTo-Json -Compress"
+        "Get-CimInstance -Namespace root/wmi -ClassName BatteryStatus -ErrorAction SilentlyContinue | Select-Object RemainingCapacity,Voltage,Rate,Charging,Discharging,PowerOnline,Critical | ConvertTo-Json -Compress"
     )
     cycles = powershell_json(
         "Get-CimInstance -Namespace root/wmi -ClassName BatteryCycleCount -ErrorAction SilentlyContinue | Select-Object CycleCount | ConvertTo-Json -Compress"
@@ -68,39 +68,57 @@ def collect_battery_live() -> dict:
     def first(value: Any) -> dict:
         items = as_list(value)
         return items[0] if items and isinstance(items[0], dict) else {}
-    c, d, f, st, cy = map(first, (charge, design, full, state, cycles))
-    designed = d.get("DesignedCapacity")
-    charged = f.get("FullChargedCapacity")
-    try:
-        designed = float(designed) if designed not in (None, "") else None
-    except (TypeError, ValueError):
-        designed = None
-    try:
-        charged = float(charged) if charged not in (None, "") else None
-    except (TypeError, ValueError):
-        charged = None
+    c, d, f, st, cy = map(first, (charge, static, full, state, cycles))
+    def numeric(value: Any) -> float | None:
+        try:
+            return float(value) if value not in (None, "") else None
+        except (TypeError, ValueError):
+            return None
+    designed = numeric(d.get("DesignedCapacity"))
+    charged = numeric(f.get("FullChargedCapacity"))
+    remaining = numeric(st.get("RemainingCapacity"))
+    voltage = numeric(st.get("Voltage"))
+    rate = numeric(st.get("Rate"))
     health = round(charged / designed * 100, 1) if designed and charged is not None and designed > 0 else None
-    cycle_count = cy.get("CycleCount")
-    try:
-        cycle_count = int(cycle_count) if cycle_count not in (None, "") else None
-    except (TypeError, ValueError):
-        cycle_count = None
+    cycle_count = numeric(first(cycles).get("CycleCount"))
+    status_code = c.get("BatteryStatus")
+    status_names = {
+        1: "Discharging", 2: "AC connected", 3: "Fully charged",
+        4: "Low", 5: "Critical", 6: "Charging", 7: "Charging high",
+        8: "Charging low", 9: "Charging critical", 10: "Undefined",
+        11: "Partially charged"
+    }
+    manufacture_date = d.get("ManufactureDate")
     return {
         "detected": bool(c or d or f or st),
-        "name": c.get("Name"),
+        "name": d.get("DeviceName") or c.get("Name"),
+        "manufacturer": d.get("ManufactureName"),
+        "serial_number": d.get("SerialNumber"),
+        "manufacture_date": manufacture_date,
+        "device_id": c.get("DeviceID"),
+        "chemistry_code": d.get("Chemistry"),
+        "unique_id": d.get("UniqueID"),
+        "configured_capacity_mwh": numeric(d.get("ConfiguredCapacity")),
+        "designed_voltage_mv": numeric(d.get("DesignedVoltage")),
         "charge_percent": c.get("EstimatedChargeRemaining"),
-        "battery_status_code": c.get("BatteryStatus"),
+        "battery_status_code": status_code,
+        "battery_status": status_names.get(status_code, c.get("Status") or "Tidak diketahui"),
         "charging": st.get("Charging"),
         "discharging": st.get("Discharging"),
         "power_online": st.get("PowerOnline"),
-        "remaining_capacity_mwh": st.get("RemainingCapacity"),
+        "critical": st.get("Critical"),
+        "remaining_capacity_mwh": remaining,
         "design_capacity_mwh": designed,
         "full_charge_capacity_mwh": charged,
         "health_percent": health,
         "wear_percent": round(100 - health, 1) if health is not None else None,
-        "cycle_count": cycle_count,
+        "voltage_mv": voltage,
+        "voltage_v": round(voltage / 1000, 2) if voltage is not None else None,
+        "rate_mw": rate,
+        "rate_w": round(rate / 1000, 2) if rate is not None else None,
+        "cycle_count": int(cycle_count) if cycle_count is not None else None,
         "source": "Windows WMI / ACPI firmware",
-        "note": "Nilai hanya tersedia jika firmware dan driver mengekspos data baterai."
+        "note": "Informasi hanya tersedia jika firmware dan driver mengekspos properti terkait. Cycle count tidak didukung semua laptop."
     }
 
 
