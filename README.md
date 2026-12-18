@@ -68,3 +68,7 @@ The **NEURO PC CHECK Portable App** bundles the dashboard, 20-check workspace, C
 5. Keep its console window open while using the app. Press Ctrl+C in that window to close it.
 
 The portable app uses the browser's supported hardware APIs. Checks that require Windows-only hardware access (for example SMART disk health or detailed battery wear) remain unavailable until a separate native diagnostic module is added.
+
+
+## Desktop app scope
+The portable desktop application opens directly on the **20 Pemeriksaan** workspace. It does not show the separate overview/dashboard. The executable uses an embedded WebView2 window and serves the bundled checklist locally.
