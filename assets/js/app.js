@@ -174,6 +174,23 @@
       }
       const thermal=many(hw.thermal_zones);
       thermal.forEach((t,i)=>parts.push(["ACPI thermal zone "+(i+1),t.celsius!==undefined?t.celsius+"°C":"Tidak tersedia"]));
+      const adapters=many(hw.network_adapters);
+      parts.push(["Network adapters",adapters.length?adapters.map(a=>[a.Name,a.Status,a.LinkSpeed].filter(Boolean).join(" · ")).join(" | "):"Data adapter tidak tersedia"]);
+      const bt=many(hw.bluetooth_devices);
+      parts.push(["Bluetooth devices",bt.length?bt.slice(0,10).map(d=>[d.FriendlyName,d.Status].filter(Boolean).join(" · ")).join(" | "):"Tidak ada data perangkat Bluetooth"]);
+      const problems=many(hw.problem_devices);
+      parts.push(["Problem devices",problems.length?problems.length+" perangkat perlu ditinjau":"Tidak ada perangkat bermasalah yang dilaporkan oleh PnP"]);
+      problems.slice(0,8).forEach((d,i)=>parts.push(["Device issue "+(i+1),[d.Class,d.FriendlyName,d.Status,d.Problem].filter(Boolean).join(" · ")]));
+      const startup=many(hw.startup_items);
+      parts.push(["Startup entries",startup.length+" item terdeteksi"]);
+      startup.slice(0,10).forEach((d,i)=>parts.push(["Startup "+(i+1),[d.Name,d.Location,d.Command].filter(Boolean).join(" · ")]));
+      const apps=many(hw.installed_apps);
+      parts.push(["Installed applications",apps.length+" aplikasi terdeteksi"]);
+      apps.slice(0,15).forEach((a,i)=>parts.push(["Application "+(i+1),[a.DisplayName,a.DisplayVersion,a.Publisher].filter(Boolean).join(" · ")]));
+      const errors=many(hw.recent_system_errors);
+      parts.push(["Recent Windows system errors",errors.length+" event level Error/Critical dalam 7 hari (jika log dapat diakses)"]);
+      errors.slice(0,8).forEach((e,i)=>parts.push(["System event "+(i+1),[e.TimeCreated,e.ProviderName,e.Id,e.Message].filter(Boolean).join(" · ").slice(0,350)]));
+      if(hw.wifi_interface_report)parts.push(["Wi-Fi interface report",typeof hw.wifi_interface_report==="string"?hw.wifi_interface_report.slice(0,1200):JSON.stringify(hw.wifi_interface_report).slice(0,1200)]);
     }
     $("#reportContent").innerHTML='<div class="panel-heading"><div><span class="panel-kicker">LATEST RESULTS</span><h2>Diagnostic summary</h2></div><span class="status-pill neutral">LOCAL REPORT</span></div><div class="info-table">'+parts.map(([k,v])=>'<div class="info-row"><span>'+escapeHtml(k)+'</span><b>'+escapeHtml(safe(v))+'</b></div>').join("")+'</div><div class="disclaimer"><i data-lucide="info"></i><span>Skor kelayakan final belum diberikan karena data kesehatan hardware penting seperti SMART dan temperatur belum tersedia atau belum divalidasi.</span></div>';
     if(window.lucide)lucide.createIcons();
