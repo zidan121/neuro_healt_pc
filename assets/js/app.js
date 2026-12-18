@@ -121,7 +121,39 @@
     const parts=[];
     if(info){parts.push(["Platform",info.device.platform],["Browser",info.device.browser],["CPU threads",info.cpu.logicalProcessors],["Memory estimate",info.memory.deviceMemoryGB?info.memory.deviceMemoryGB+" GB":"Tidak tersedia"],["Graphics",info.graphics.renderer],["Battery",info.battery?info.battery.level+"%":"Tidak tersedia"]);}
     if(state.benchmark)parts.push(["Browser benchmark",state.benchmark.score+" relative points"]);
-    if(state.importedAgent)parts.push(["Agent report","Imported · "+(state.importedAgent.system?.computer_name||"Windows device")]);
+    if(state.importedAgent){
+      const agent=state.importedAgent, hw=agent.hardware||{};
+      const one=v=>Array.isArray(v)?(v[0]||{}):(v||{});
+      const many=v=>Array.isArray(v)?v:(v?[v]:[]);
+      const computer=one(hw.computer), os=one(hw.os), cpu=one(hw.cpu);
+      parts.push(["Agent computer",computer.Name||agent.system?.computer_name||"Windows device"]);
+      if(computer.Manufacturer||computer.Model)parts.push(["Manufacturer / model",[computer.Manufacturer,computer.Model].filter(Boolean).join(" ")]);
+      if(os.Caption)parts.push(["Windows",os.Caption+" · "+safe(os.OSArchitecture)]);
+      if(cpu.Name)parts.push(["Processor",cpu.Name]);
+      if(cpu.NumberOfCores)parts.push(["CPU cores",cpu.NumberOfCores+" cores · "+safe(cpu.NumberOfLogicalProcessors)+" threads"]);
+      const modules=many(hw.memory_modules);
+      if(modules.length){
+        const total=modules.reduce((sum,m)=>sum+(Number(m.Capacity)||0),0);
+        parts.push(["Physical RAM",fmtBytes(total)+(modules.length>1?" · "+modules.length+" modules":"")]);
+        const speeds=[...new Set(modules.map(m=>m.Speed).filter(Boolean))];
+        if(speeds.length)parts.push(["RAM speed",speeds.join(" / ")+" MHz"]);
+      }
+      const disks=many(hw.physical_disks);
+      disks.forEach((d,i)=>parts.push(["Disk "+(i+1),[d.FriendlyName,d.MediaType,d.Size?fmtBytes(Number(d.Size)):"",d.HealthStatus].filter(Boolean).join(" · ")||"Informasi terbatas"]));
+      const reliability=many(hw.disk_reliability);
+      reliability.forEach((d,i)=>parts.push(["Disk reliability "+(i+1),["Temperature "+safe(d.Temperature)+"°C","Wear "+safe(d.Wear)+"%","Power-on "+safe(d.PowerOnHours)+" hours"].join(" · ")]));
+      const graphics=many(hw.graphics);
+      graphics.forEach((g,i)=>parts.push(["GPU "+(i+1),[g.Name,g.DriverVersion].filter(Boolean).join(" · ")||"Informasi terbatas"]));
+      const battery=one(hw.battery), batteryStatic=one(hw.battery_static), batteryFull=one(hw.battery_full_charge);
+      if(battery.EstimatedChargeRemaining!==undefined)parts.push(["Battery level",battery.EstimatedChargeRemaining+"%"]);
+      if(batteryStatic.DesignedCapacity&&batteryFull.FullChargedCapacity){
+        const health=Math.round(Number(batteryFull.FullChargedCapacity)/Number(batteryStatic.DesignedCapacity)*100);
+        parts.push(["Battery full-charge / design",Number(batteryFull.FullChargedCapacity)+" / "+Number(batteryStatic.DesignedCapacity)+" mWh"]);
+        parts.push(["Battery capacity ratio",health+"% (indikasi kapasitas, bukan diagnosis final)"]);
+      }
+      const thermal=many(hw.thermal_zones);
+      thermal.forEach((t,i)=>parts.push(["ACPI thermal zone "+(i+1),t.celsius!==undefined?t.celsius+"°C":"Tidak tersedia"]));
+    }
     $("#reportContent").innerHTML='<div class="panel-heading"><div><span class="panel-kicker">LATEST RESULTS</span><h2>Diagnostic summary</h2></div><span class="status-pill neutral">LOCAL REPORT</span></div><div class="info-table">'+parts.map(([k,v])=>'<div class="info-row"><span>'+escapeHtml(k)+'</span><b>'+escapeHtml(safe(v))+'</b></div>').join("")+'</div><div class="disclaimer"><i data-lucide="info"></i><span>Skor kelayakan final belum diberikan karena data kesehatan hardware penting seperti SMART dan temperatur belum tersedia atau belum divalidasi.</span></div>';
     if(window.lucide)lucide.createIcons();
   }
