@@ -27,7 +27,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 def main() -> None:
     root = bundled_root()
-    if not (root / "index.html").is_file():
+    if not (root / "features.html").is_file():
         raise FileNotFoundError("File aplikasi index.html tidak ditemukan di paket portable.")
 
     handler = partial(QuietHandler, directory=str(root))
@@ -35,7 +35,7 @@ def main() -> None:
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    url = f"http://127.0.0.1:{server.server_address[1]}/index.html"
+    url = f"http://127.0.0.1:{server.server_address[1]}/features.html"
 
     print("NEURO PC CHECK berjalan di jendela desktop lokal.")
     print("Tutup jendela aplikasi untuk keluar.")
