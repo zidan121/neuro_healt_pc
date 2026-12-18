@@ -63,6 +63,7 @@
     setScanStatus("Analyzing available information…","ANALYZING",75);
     await new Promise(r=>setTimeout(r,220));
     state.lastScan=info;
+    saveState();
     updateSnapshot(info); renderDiagnostics(info); renderReport();
     setScanStatus("Pemeriksaan selesai","COMPLETE",100);
     $("#deviceGreeting").textContent="Pemeriksaan browser selesai";
@@ -110,6 +111,7 @@
     });
     const ms=performance.now()-start;const score=Math.round(count/(ms/1000)/1000);
     state.benchmark={score,durationMs:Math.round(ms),operations:count,generatedAt:new Date().toISOString()};
+    saveState();
     $("#benchmarkScore").textContent=score.toLocaleString("id-ID");$("#benchmarkStatus").textContent="Selesai";$("#benchmarkTime").textContent=(ms/1000).toFixed(2)+" detik";$("#benchmarkProgress").style.width="100%";btn.disabled=false;
     if(state.lastScan)renderReport();
   }
@@ -159,11 +161,36 @@
   }
   function download(name,text,type="application/json"){const a=document.createElement("a");const url=URL.createObjectURL(new Blob([text],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   async function importAgent(file){
-    const status=$("#importStatus");try{const raw=await file.text();const data=JSON.parse(raw);if(data.schema!=="neuro-pc-check-report/v1"){throw new Error("Format atau versi laporan tidak dikenali.");}state.importedAgent=data;status.textContent="Laporan berhasil dimuat secara lokal.";status.style.color="#6ee7b7";renderReport();showView("report");}catch(e){status.textContent="Gagal mengimpor: "+e.message;status.style.color="#fb7185";}
+    const status=$("#importStatus");try{const raw=await file.text();const data=JSON.parse(raw);if(data.schema!=="neuro-pc-check-report/v1"){throw new Error("Format atau versi laporan tidak dikenali.");}state.importedAgent=data;saveState();status.textContent="Laporan berhasil dimuat secara lokal.";status.style.color="#6ee7b7";renderReport();showView("report");}catch(e){status.textContent="Gagal mengimpor: "+e.message;status.style.color="#fb7185";}
+  }
+  const STORAGE_KEY="neuro-pc-check:v1";
+  function saveState(){
+    try{localStorage.setItem(STORAGE_KEY,JSON.stringify({lastScan:state.lastScan,benchmark:state.benchmark,importedAgent:state.importedAgent}));}
+    catch(e){console.warn("NEURO PC CHECK: local save unavailable",e);}
+  }
+  function restoreState(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");
+      if(saved&&typeof saved==="object"){
+        state.lastScan=saved.lastScan||null;
+        state.benchmark=saved.benchmark||null;
+        state.importedAgent=saved.importedAgent||null;
+      }
+    }catch(e){console.warn("NEURO PC CHECK: saved report could not be read",e);}
   }
   function init(){
     $("#todayLabel").textContent=new Date().toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"}).toUpperCase();
-    const first=collectInfo();updateSnapshot(first);renderInfo();
+    restoreState();
+    const first=collectInfo();
+    if(state.lastScan){
+      updateSnapshot(state.lastScan);
+      renderDiagnostics(state.lastScan);
+      $("#deviceGreeting").textContent="Data pemeriksaan sebelumnya dipulihkan";
+    }else{
+      updateSnapshot(first);
+    }
+    renderInfo();
+    renderReport();
     $$("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
     $("#startScan").addEventListener("click",runScan);$("#quickScan").addEventListener("click",runScan);$("#diagScan").addEventListener("click",async()=>{await runScan();showView("diagnostics");});
     $("#refreshInfo").addEventListener("click",async()=>{let i=collectInfo();await collectStorage(i);await collectBattery(i);state.lastScan=i;updateSnapshot(i);renderInfo();});
