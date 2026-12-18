@@ -7,7 +7,7 @@ Every push that changes a file under `agent/` starts the **Build Portable Window
 2. Open the latest successful **Build Portable Windows Agent** run.
 3. Download the `NEURO-PC-CHECK-Agent-Windows` artifact.
 4. Extract the ZIP and run `NEURO-PC-CHECK-Agent.exe`.
-5. The Agent writes `diagnostic-report.json` in its current working directory.
+5. The Agent writes `diagnostic-report.json` beside the EXE, so it is easy to find after a double-click launch.
 6. Import that JSON file into the website's Portable Agent page.
 
 ## Build locally
