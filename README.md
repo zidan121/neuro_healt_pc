@@ -1,0 +1,51 @@
+# NEURO PC CHECK
+
+Cyber-dark, browser-based laptop and desktop diagnostics with an optional portable Windows companion.
+
+## Current features
+- Responsive Cyber Dark dashboard.
+- Browser-visible device information (with browser privacy limitations).
+- Quick diagnostics for browser, memory hints, storage quota, WebGL, battery API, and network status.
+- Lightweight JavaScript compute benchmark.
+- Local JSON report export and print-to-PDF.
+- Import interface for the portable Agent JSON report.
+- Initial read-only Windows inventory Agent source.
+
+## Run locally
+Because this is a static website, you can open `index.html` in a browser. For best results, use a local static server:
+
+```bash
+python -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+## Publish with GitHub Pages
+1. Open repository **Settings → Pages**.
+2. Under **Build and deployment**, choose **Deploy from a branch**.
+3. Select branch `main` and folder `/ (root)`.
+4. Save and wait for GitHub Pages to publish.
+5. The expected site URL is https://zidan121.github.io/neuro_healt_pc/.
+
+## Build the portable Windows Agent
+On a Windows development PC with Python installed:
+
+```bat
+cd agent
+build-portable.bat
+```
+
+The executable will be created at `agent/dist/NEURO-PC-CHECK-Agent.exe`. The build output is not committed automatically. The Agent writes `diagnostic-report.json` in its current working directory.
+
+## Important accuracy and privacy notes
+- Browsers intentionally restrict access to detailed hardware data. CPU model, physical RAM capacity, SMART health, temperature sensors, and battery wear are not universally accessible to a static website.
+- The browser benchmark is a simple relative test, not a certified hardware benchmark.
+- Missing telemetry is reported as unavailable, not healthy or faulty.
+- The Windows Agent performs read-only inventory and saves data locally. It does not upload reports.
+- Review the JSON report before sharing it; computer names and hardware inventory can be identifying.
+
+## Roadmap
+1. Validate browser diagnostics on common browsers.
+2. Expand Windows Agent hardware collection and report validation.
+3. Add trustworthy health scoring only when sufficient evidence exists.
+4. Add report comparison and guided upgrade recommendations.
