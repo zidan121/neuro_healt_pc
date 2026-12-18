@@ -12,7 +12,7 @@ Cyber-dark, browser-based laptop and desktop diagnostics with an optional portab
 - Lightweight JavaScript compute benchmark.
 - Local JSON report export and print-to-PDF.
 - Import interface for the portable Agent JSON report.
-- Read-only Windows Agent source for WMI/CIM inventory, physical disks, optional reliability counters, battery telemetry, memory modules, graphics, and ACPI thermal zones.
+- Read-only Windows Agent v0.4.0: WMI/CIM inventory, disk reliability telemetry, battery capacity, RAM modules, graphics, ACPI zones, network adapters, Wi-Fi interface report, Bluetooth devices, problem devices, startup entries, installed applications, and recent System error events.
 
 ## Run locally
 Because this is a static website, you can open `index.html` in a browser. For best results, use a local static server:
@@ -49,7 +49,7 @@ The executable will be created at `agent/dist/NEURO-PC-CHECK-Agent.exe`. The bui
 
 ## Roadmap
 1. Validate browser diagnostics on common browsers.
-2. Expand Windows Agent hardware collection and report validation.
+2. Validate Windows Agent v0.4.0 inventories on real hardware; add safe, evidence-based interpretations for the 20 checks.
 3. Add trustworthy health scoring only when sufficient evidence exists.
 4. Add report comparison and guided upgrade recommendations.
 
