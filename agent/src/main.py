@@ -97,6 +97,28 @@ def collect_windows() -> dict:
     raw_thermal = powershell_json(
         "Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object InstanceName,CurrentTemperature | ConvertTo-Json -Compress"
     )
+
+    network_adapters = powershell_json(
+        "Get-NetAdapter -ErrorAction SilentlyContinue | Select-Object Name,InterfaceDescription,Status,MacAddress,LinkSpeed,MediaType | ConvertTo-Json -Compress"
+    )
+    wifi_profiles = powershell_json(
+        "netsh wlan show interfaces"
+    )
+    bluetooth_devices = powershell_json(
+        "Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue | Select-Object FriendlyName,Status,InstanceId | ConvertTo-Json -Compress"
+    )
+    problem_devices = powershell_json(
+        "Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.Status -ne 'OK' } | Select-Object Class,FriendlyName,Status,Problem,InstanceId | ConvertTo-Json -Compress"
+    )
+    startup_items = powershell_json(
+        "Get-CimInstance Win32_StartupCommand -ErrorAction SilentlyContinue | Select-Object Name,Command,Location,User | ConvertTo-Json -Compress"
+    )
+    installed_apps = powershell_json(
+        "$paths = @('HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'); Get-ItemProperty $paths -ErrorAction SilentlyContinue | Where-Object DisplayName | Select-Object DisplayName,DisplayVersion,Publisher,InstallDate | Sort-Object DisplayName | ConvertTo-Json -Compress"
+    )
+    system_errors = powershell_json(
+        "Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2; StartTime=(Get-Date).AddDays(-7)} -MaxEvents 30 -ErrorAction SilentlyContinue | Select-Object TimeCreated,Id,LevelDisplayName,ProviderName,Message | ConvertTo-Json -Depth 3 -Compress"
+    )
     thermal_zones = []
     for zone in as_list(raw_thermal):
         try:
@@ -127,6 +149,13 @@ def collect_windows() -> dict:
         "battery_status": as_list(battery_status),
         "memory_modules": as_list(memory_modules),
         "thermal_zones": thermal_zones,
+        "network_adapters": as_list(network_adapters),
+        "wifi_interface_report": wifi_profiles,
+        "bluetooth_devices": as_list(bluetooth_devices),
+        "problem_devices": as_list(problem_devices),
+        "startup_items": as_list(startup_items),
+        "installed_apps": as_list(installed_apps),
+        "recent_system_errors": as_list(system_errors),
         "note": (
             "WMI/CIM values depend on hardware, firmware, Windows version, and driver support. "
             "Missing values are unknown, not proof of failure. Generic disk HealthStatus is not a full SMART diagnosis."
@@ -138,7 +167,7 @@ def main() -> None:
     report = {
         "schema": SCHEMA,
         "product": "NEURO PC CHECK Agent",
-        "agent_version": "0.3.1",
+        "agent_version": "0.4.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "system": {
             "computer_name": socket.gethostname(),
@@ -159,6 +188,9 @@ def main() -> None:
             "GPU memory values reported by WMI may be inaccurate on some systems.",
             "Storage reliability counters are optional telemetry, not a complete SMART self-test or guarantee of drive health.",
             "Volume free space is logical filesystem capacity and is not the same as physical drive health.",
+            "Installed application and startup inventories may omit per-user or packaged applications depending on Windows permissions.",
+            "Recent System event log entries are clues for technician review, not proof that a component is defective.",
+            "A full RAM diagnostic requires the Windows Memory Diagnostic or another dedicated memory test; this Agent only inventories RAM modules.",
             "No component is declared healthy or faulty solely because a field is missing.",
             "Review the JSON before sharing it; it includes a computer name and hardware inventory."
         ]
