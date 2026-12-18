@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = "neuro-pc-check-report/v1"
-AGENT_VERSION = "0.5.0"
+AGENT_VERSION = "0.6.0"
 BATTERY_AGENT_PORT = 8765
 ALLOWED_ORIGINS = {"https://zidan121.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
