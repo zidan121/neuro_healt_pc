@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zidan121.github.io/neuro_healt_pc/schemas/diagnostic-report.schema.json",
+  "title": "NEURO PC CHECK Agent Report",
+  "type": "object",
+  "required": ["schema", "product", "agent_version", "generated_at", "system", "hardware"],
+  "properties": {
+    "schema": { "const": "neuro-pc-check-report/v1" },
+    "product": { "type": "string" },
+    "agent_version": { "type": "string" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "system": { "type": "object" },
+    "hardware": { "type": "object" },
+    "privacy": { "type": "object" },
+    "limitations": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}
