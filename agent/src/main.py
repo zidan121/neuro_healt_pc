@@ -63,7 +63,16 @@ def collect_windows() -> dict:
     )
     # Optional; many USB bridges and storage drivers do not expose reliability counters.
     disk_reliability = powershell_json(
-        "Get-PhysicalDisk -ErrorAction SilentlyContinue | ForEach-Object { try { Get-StorageReliabilityCounter -PhysicalDisk $_ -ErrorAction Stop | Select-Object Temperature,Wear,PowerOnHours,ReadErrorsTotal,WriteErrorsTotal } catch {} } | ConvertTo-Json -Compress"
+        "Get-PhysicalDisk -ErrorAction SilentlyContinue | ForEach-Object { $disk = $_; try { $counter = Get-StorageReliabilityCounter -PhysicalDisk $disk -ErrorAction Stop; [pscustomobject]@{ disk = ($disk | Select-Object FriendlyName,MediaType,BusType,Size); Temperature = $counter.Temperature; Wear = $counter.Wear; PowerOnHours = $counter.PowerOnHours; ReadErrorsTotal = $counter.ReadErrorsTotal; WriteErrorsTotal = $counter.WriteErrorsTotal; Available = $true } } catch { [pscustomobject]@{ disk = ($disk | Select-Object FriendlyName,MediaType,BusType,Size); Available = $false } } } | ConvertTo-Json -Depth 4 -Compress"
+    )
+    volumes = powershell_json(
+        "Get-Volume -ErrorAction SilentlyContinue | Where-Object DriveLetter | Select-Object DriveLetter,FileSystemLabel,FileSystem,DriveType,HealthStatus,Size,SizeRemaining | ConvertTo-Json -Compress"
+    )
+    motherboard = powershell_json(
+        "Get-CimInstance Win32_BaseBoard | Select-Object Manufacturer,Product,Version | ConvertTo-Json -Compress"
+    )
+    bios = powershell_json(
+        "Get-CimInstance Win32_BIOS | Select-Object Manufacturer,SMBIOSBIOSVersion,ReleaseDate | ConvertTo-Json -Compress"
     )
     video = powershell_json(
         "Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,AdapterRAM,VideoModeDescription | ConvertTo-Json -Compress"
@@ -107,6 +116,9 @@ def collect_windows() -> dict:
         "physical_disks": as_list(physical_disks),
         "disk_inventory": as_list(disks),
         "disk_reliability": as_list(disk_reliability),
+        "volumes": as_list(volumes),
+        "motherboard": motherboard,
+        "bios": bios,
         "graphics": as_list(video),
         "battery": as_list(battery),
         "battery_static": as_list(battery_static),
@@ -125,7 +137,7 @@ def main() -> None:
     report = {
         "schema": SCHEMA,
         "product": "NEURO PC CHECK Agent",
-        "agent_version": "0.2.0",
+        "agent_version": "0.3.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "system": {
             "computer_name": socket.gethostname(),
@@ -144,6 +156,8 @@ def main() -> None:
             "ACPI thermal zones are not guaranteed to represent CPU core temperature.",
             "Battery design/full-charge capacity may be unavailable from firmware.",
             "GPU memory values reported by WMI may be inaccurate on some systems.",
+            "Storage reliability counters are optional telemetry, not a complete SMART self-test or guarantee of drive health.",
+            "Volume free space is logical filesystem capacity and is not the same as physical drive health.",
             "No component is declared healthy or faulty solely because a field is missing.",
             "Review the JSON before sharing it; it includes a computer name and hardware inventory."
         ]
