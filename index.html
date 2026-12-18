@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="NEURO PC CHECK - pemeriksaan kesehatan dan performa laptop serta komputer.">
+  <title>NEURO PC CHECK — Hardware Diagnostics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="NEURO PC CHECK dashboard">
+        <span class="brand-mark"><i data-lucide="cpu"></i></span>
+        <span><b>NEURO</b><small>PC CHECK <em>v1.0</em></small></span>
+      </a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="nav-list" aria-label="Navigasi utama">
+        <button class="nav-item active" data-view="overview"><i data-lucide="layout-dashboard"></i> Overview</button>
+        <button class="nav-item" data-view="hardware"><i data-lucide="monitor"></i> Hardware</button>
+        <button class="nav-item" data-view="diagnostics"><i data-lucide="activity"></i> Diagnostics</button>
+        <button class="nav-item" data-view="benchmark"><i data-lucide="gauge"></i> Benchmark</button>
+        <button class="nav-item" data-view="report"><i data-lucide="file-chart-column"></i> Reports</button>
+      </nav>
+      <div class="side-label side-label-tools">TOOLS</div>
+      <nav class="nav-list">
+        <button class="nav-item" data-view="agent"><i data-lucide="package"></i> Portable Agent</button>
+        <button class="nav-item" data-view="about"><i data-lucide="info"></i> About</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-note"><i data-lucide="shield-check"></i><span><b>Local-first</b><small>Data pemeriksaan tersimpan di perangkat ini.</small></span></div>
+        <span class="version">NEURO SYSTEMS · 2026</span>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="icon-btn mobile-menu" id="menuToggle" aria-label="Buka menu"><i data-lucide="menu"></i></button>
+        <div class="breadcrumb"><span>NEURO</span><i data-lucide="chevron-right"></i><b id="breadcrumbCurrent">Overview</b></div>
+        <div class="top-actions">
+          <span class="connection"><span class="pulse-dot"></span> BROWSER MODE</span>
+          <button class="icon-btn" id="themeHint" title="Mode Cyber Dark"><i data-lucide="moon"></i></button>
+        </div>
+      </header>
+
+      <section class="view active" id="view-overview">
+        <div class="page-heading">
+          <div><div class="eyebrow"><span class="eyebrow-line"></span> HARDWARE INTELLIGENCE</div><h1>System <span>Overview</span></h1><p>Kenali kondisi perangkatmu sebelum memutuskan upgrade atau mengganti komputer.</p></div>
+          <div class="heading-actions"><span class="date-chip" id="todayLabel">LOCAL DIAGNOSTICS</span><button class="btn btn-primary" id="startScan"><i data-lucide="scan-line"></i> Mulai pemeriksaan</button></div>
+        </div>
+
+        <div class="welcome-strip">
+          <div class="welcome-icon"><i data-lucide="laptop"></i></div>
+          <div class="welcome-copy"><b id="deviceGreeting">Perangkat belum diperiksa</b><span>Jalankan pemeriksaan untuk mengumpulkan informasi sistem yang tersedia di browser.</span></div>
+          <span class="strip-tag">ONLINE MODE</span>
+        </div>
+
+        <div class="section-title"><div><h2>Device snapshot</h2><p>Informasi dasar dari browser dan sistem operasi.</p></div><span class="live-label"><span class="pulse-dot"></span> LIVE</span></div>
+        <div class="metric-grid">
+          <article class="metric-card"><div class="metric-top"><span>PLATFORM</span><i data-lucide="monitor"></i></div><strong id="platformValue">Mendeteksi…</strong><small id="platformSub">Sistem operasi</small></article>
+          <article class="metric-card"><div class="metric-top"><span>CPU THREADS</span><i data-lucide="cpu"></i></div><strong id="cpuValue">—</strong><small>Logical processors (browser)</small></article>
+          <article class="metric-card"><div class="metric-top"><span>MEMORY HINT</span><i data-lucide="memory-stick"></i></div><strong id="memoryValue">—</strong><small>Estimasi RAM jika didukung</small></article>
+          <article class="metric-card"><div class="metric-top"><span>SCREEN</span><i data-lucide="panels-top-left"></i></div><strong id="screenValue">—</strong><small>Resolusi layar</small></article>
+        </div>
+
+        <div class="content-grid">
+          <article class="panel scan-panel">
+            <div class="panel-heading"><div><span class="panel-kicker">DIAGNOSTIC CENTER</span><h2>Quick health check</h2></div><span class="panel-icon"><i data-lucide="activity"></i></span></div>
+            <p class="panel-description">Pemeriksaan ringan melalui browser. Hasil bukan pengganti pengujian hardware profesional.</p>
+            <div class="scan-status" id="scanStatus"><span class="status-orb"></span><span>Menunggu pemeriksaan</span><b>READY</b></div>
+            <div class="progress-track"><span id="scanProgress"></span></div>
+            <div class="scan-checks"><span><i data-lucide="check-circle-2"></i> Browser & platform</span><span><i data-lucide="check-circle-2"></i> Memory estimate</span><span><i data-lucide="check-circle-2"></i> Battery API</span><span><i data-lucide="check-circle-2"></i> Graphics capability</span></div>
+            <button class="btn btn-primary btn-wide" id="quickScan"><i data-lucide="play"></i> Jalankan quick scan</button>
+          </article>
+          <article class="panel mode-panel">
+            <div class="panel-heading"><div><span class="panel-kicker">CHOOSE YOUR MODE</span><h2>Metode pemeriksaan</h2></div><span class="panel-icon"><i data-lucide="layers-3"></i></span></div>
+            <button class="mode-option selected" data-mode="online"><span class="mode-symbol"><i data-lucide="globe"></i></span><span><b>Online diagnostics</b><small>Langsung dari browser, tanpa instalasi.</small></span><i data-lucide="check-circle-2" class="mode-check"></i></button>
+            <button class="mode-option" data-view="agent"><span class="mode-symbol"><i data-lucide="package"></i></span><span><b>Advanced diagnostics</b><small>Impor hasil pemeriksaan dari Windows Agent.</small></span><i data-lucide="arrow-up-right" class="mode-check"></i></button>
+            <div class="mode-foot"><i data-lucide="lock"></i> Pemeriksaan browser berjalan lokal di perangkat.</div>
+          </article>
+        </div>
+
+        <div class="section-title"><div><h2>Hardware status</h2><p>Komponen yang dapat dideteksi pada mode browser.</p></div><button class="text-button" data-view="hardware">Lihat detail <i data-lucide="arrow-right"></i></button></div>
+        <div class="hardware-grid">
+          <article class="hardware-card"><span class="hardware-icon blue"><i data-lucide="cpu"></i></span><div><b>Processor</b><small id="cpuStatus">Data terbatas</small></div><span class="status-pill neutral">INFO</span></article>
+          <article class="hardware-card"><span class="hardware-icon purple"><i data-lucide="memory-stick"></i></span><div><b>Memory</b><small id="ramStatus">Data terbatas</small></div><span class="status-pill neutral">INFO</span></article>
+          <article class="hardware-card"><span class="hardware-icon cyan"><i data-lucide="hard-drive"></i></span><div><b>Storage</b><small id="storageStatus">Storage API</small></div><span class="status-pill neutral">INFO</span></article>
+          <article class="hardware-card"><span class="hardware-icon orange"><i data-lucide="battery"></i></span><div><b>Battery</b><small id="batteryStatus">Memeriksa dukungan…</small></div><span class="status-pill neutral" id="batteryPill">WAIT</span></article>
+          <article class="hardware-card"><span class="hardware-icon green"><i data-lucide="monitor"></i></span><div><b>Graphics</b><small id="gpuStatus">WebGL capability</small></div><span class="status-pill neutral">INFO</span></article>
+          <article class="hardware-card"><span class="hardware-icon pink"><i data-lucide="wifi"></i></span><div><b>Network</b><small id="networkStatus">Browser connection</small></div><span class="status-pill neutral">INFO</span></article>
+        </div>
+        <div class="disclaimer"><i data-lucide="info"></i><span><b>Catatan akurasi:</b> Browser tidak dapat membaca seluruh spesifikasi dan kesehatan hardware. Suhu CPU, SMART SSD, kapasitas baterai aktual, dan detail GPU memerlukan pemeriksaan lokal melalui Agent atau alat sistem.</span></div>
+      </section>
+
+      <section class="view" id="view-hardware">
+        <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> DEVICE PROFILE</div><h1>Hardware <span>Information</span></h1><p>Detail perangkat yang dapat diakses melalui browser.</p></div><button class="btn btn-secondary" id="refreshInfo"><i data-lucide="refresh-cw"></i> Refresh info</button></div>
+        <div class="panel"><div class="panel-heading"><div><span class="panel-kicker">SYSTEM PROFILE</span><h2>Browser & device information</h2></div></div><div class="info-table" id="infoTable"></div></div>
+        <div class="disclaimer"><i data-lucide="shield-alert"></i><span>Informasi tertentu sengaja dibatasi oleh browser untuk melindungi privasi pengguna. Data yang tidak tersedia akan ditandai sebagai tidak diketahui.</span></div>
+      </section>
+
+      <section class="view" id="view-diagnostics">
+        <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> SYSTEM ANALYSIS</div><h1>Hardware <span>Diagnostics</span></h1><p>Jalankan pemeriksaan kemampuan browser dan kondisi dasar sistem.</p></div><button class="btn btn-primary" id="diagScan"><i data-lucide="scan"></i> Mulai diagnosis</button></div>
+        <div class="diagnostic-results" id="diagnosticResults"><div class="empty-state"><i data-lucide="scan-search"></i><h3>Belum ada hasil pemeriksaan</h3><p>Tekan Mulai diagnosis untuk memeriksa komponen yang tersedia.</p></div></div>
+      </section>
+
+      <section class="view" id="view-benchmark">
+        <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> PERFORMANCE TEST</div><h1>Browser <span>Benchmark</span></h1><p>Uji beban komputasi JavaScript sederhana. Tutup aplikasi berat sebelum memulai.</p></div></div>
+        <div class="benchmark-layout"><article class="panel benchmark-main"><span class="panel-kicker">CPU / JAVASCRIPT</span><h2>Compute benchmark</h2><p class="panel-description">Mengukur waktu menyelesaikan pekerjaan komputasi di browser. Hasil dipengaruhi browser, suhu, daya, dan aplikasi lain.</p><div class="benchmark-score"><strong id="benchmarkScore">—</strong><span>RELATIVE SCORE</span></div><div class="progress-track"><span id="benchmarkProgress"></span></div><div class="benchmark-meta"><span id="benchmarkStatus">Siap diuji</span><span id="benchmarkTime">Belum dijalankan</span></div><button class="btn btn-primary btn-wide" id="runBenchmark"><i data-lucide="play"></i> Jalankan benchmark</button></article><article class="panel"><span class="panel-kicker">TEST NOTES</span><h2>Sebelum pengujian</h2><ul class="note-list"><li>Gunakan perangkat dalam kondisi normal.</li><li>Tutup tab dan aplikasi yang tidak diperlukan.</li><li>Hubungkan charger pada laptop jika diperlukan.</li><li>Jangan bandingkan skor dari browser atau perangkat berbeda secara mutlak.</li></ul></article></div>
+      </section>
+
+      <section class="view" id="view-report">
+        <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> DIAGNOSTIC OUTPUT</div><h1>Diagnostic <span>Reports</span></h1><p>Lihat, ekspor, atau cetak hasil pemeriksaan perangkat.</p></div><div class="heading-actions"><button class="btn btn-secondary" id="exportJson"><i data-lucide="download"></i> Export JSON</button><button class="btn btn-primary" id="printReport"><i data-lucide="file-text"></i> Print / PDF</button></div></div>
+        <div class="panel report-panel" id="reportContent"><div class="empty-state"><i data-lucide="file-search"></i><h3>Belum ada laporan</h3><p>Jalankan diagnosis atau impor laporan Agent untuk melihat hasil di sini.</p></div></div>
+      </section>
+
+      <section class="view" id="view-agent">
+        <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> WINDOWS COMPANION</div><h1>Portable <span>Agent</span></h1><p>Gunakan aplikasi pendamping untuk mengambil data hardware Windows yang lebih lengkap.</p></div><span class="status-pill warning">EARLY ACCESS</span></div>
+        <div class="agent-banner"><div class="agent-art"><i data-lucide="package-open"></i><span></span></div><div><span class="panel-kicker">NEURO PC CHECK AGENT</span><h2>Advanced Windows diagnostics</h2><p>Agent portable dirancang untuk menghasilkan file JSON yang dapat dibaca website ini. Tidak perlu membuka port jaringan atau mengirim data ke server.</p><div class="agent-tags"><span><i data-lucide="check"></i> Portable EXE</span><span><i data-lucide="check"></i> Local report</span><span><i data-lucide="check"></i> Read-only scan</span></div></div></div>
+        <div class="agent-grid"><article class="panel"><span class="panel-kicker">STEP 01</span><h3>Jalankan Agent</h3><p>Unduh paket Windows Agent dari halaman Releases setelah tersedia, lalu jalankan di komputer yang ingin diperiksa.</p></article><article class="panel"><span class="panel-kicker">STEP 02</span><h3>Export report</h3><p>Jalankan pemeriksaan dan simpan hasilnya sebagai <code>diagnostic-report.json</code>.</p></article><article class="panel"><span class="panel-kicker">STEP 03</span><h3>Import ke website</h3><p>Masukkan laporan JSON di bawah ini untuk melihat hasil pemeriksaan lanjutan.</p></article></div>
+        <div class="panel import-panel"><div class="panel-heading"><div><span class="panel-kicker">REPORT IMPORT</span><h2>Import Agent report</h2><p class="panel-description">File diproses di browser dan tidak diunggah ke server.</p></div><i data-lucide="file-json" class="panel-icon"></i></div><label class="file-drop" for="agentFile"><i data-lucide="upload-cloud"></i><b>Pilih diagnostic-report.json</b><small>Format JSON dari NEURO PC CHECK Agent</small><input type="file" id="agentFile" accept=".json,application/json"></label><div id="importStatus" class="form-status" aria-live="polite"></div></div>
+      </section>
+
+      <section class="view" id="view-about">
+        <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ABOUT THE PROJECT</div><h1>About <span>NEURO</span></h1><p>Hardware diagnostics made understandable.</p></div></div>
+        <div class="panel about-panel"><div class="about-logo"><i data-lucide="cpu"></i></div><h2>NEURO PC CHECK</h2><p>Alat bantu pemeriksaan laptop dan komputer untuk membantu pengguna memahami informasi perangkat, melakukan tes performa dasar, dan memperoleh rekomendasi perawatan.</p><div class="about-facts"><span>VERSION <b>1.0.0</b></span><span>PLATFORM <b>Web + Windows Agent</b></span><span>PRIVACY <b>Local-first</b></span></div><p class="muted">Hasil diagnosis merupakan panduan awal, bukan sertifikasi atau kepastian bahwa suatu komponen bebas kerusakan.</p></div>
+      </section>
+
+      <footer class="footer"><span>© 2026 NEURO PC CHECK</span><span>BUILT FOR DEVICE HEALTH AWARENESS <i data-lucide="heart"></i></span></footer>
+    </main>
+  </div>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
