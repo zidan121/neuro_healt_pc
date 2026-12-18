@@ -1,0 +1,2 @@
+# Build dependency only; the packaged EXE does not require Python on target PCs.
+pyinstaller>=6.0,<7.0
