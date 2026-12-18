@@ -52,16 +52,28 @@ if(id==="battery"){
 const out=$("#batteryAnalysis"),stateEl=$("#batteryAgentState"),connect=$("#connectBatteryAgent");
 let batteryTimer=null;
 const renderBattery=b=>{
- const pct=Number.isFinite(Number(b.charge_percent))?Number(b.charge_percent):null;
- const health=Number.isFinite(Number(b.health_percent))?Number(b.health_percent):null;
- const wear=Number.isFinite(Number(b.wear_percent))?Number(b.wear_percent):null;
- const cap=v=>Number.isFinite(Number(v))?new Intl.NumberFormat("id-ID",{maximumFractionDigits:0}).format(Number(v))+" mWh":"Tidak tersedia";
- const chargeText=pct===null?"Tidak tersedia":pct+"%";
- const chargeState=b.charging===true?"Sedang mengisi":b.discharging===true?"Menggunakan baterai":b.power_online===true?"Terhubung ke adaptor":"Status daya tidak tersedia";
+ const val=v=>(v===null||v===undefined||v==="")?null:Number(v);
+ const fmt=(v,suffix="",digits=0)=>{const n=val(v);return n===null||!Number.isFinite(n)?"Tidak tersedia":new Intl.NumberFormat("id-ID",{maximumFractionDigits:digits}).format(n)+suffix;};
+ const cap=v=>fmt(v," mWh");
+ const pct=val(b.charge_percent),health=val(b.health_percent),wear=val(b.wear_percent);
+ const chargeText=pct===null?"Tidak tersedia":fmt(pct,"%");
+ const chargeState=b.charging===true?"Sedang mengisi":b.discharging===true?"Menggunakan baterai":b.power_online===true?"Adaptor terhubung":(b.battery_status||"Status daya tidak tersedia");
  const level=health===null?"unknown":health>=80?"good":health>=60?"warn":"bad";
- out.innerHTML='<div class="battery-live-head"><div><small>LEVEL BATERAI SAAT INI</small><strong>'+(chargeText)+'</strong><span>'+esc(chargeState)+'</span></div><div class="battery-live-icon">▰</div></div><div class="battery-result"><div class="battery-health '+level+'"><div><small>KESEHATAN KAPASITAS</small><strong>'+(health===null?"Tidak tersedia":health.toFixed(1)+"%")+'</strong><span>'+(health===null?"Firmware tidak memberikan data kapasitas":health>=80?"Kapasitas masih baik":health>=60?"Kapasitas mulai menurun":"Kapasitas menurun signifikan")+'</span></div><div class="battery-ring" style="--health:'+(health===null?0:health)+'%"><b>'+(health===null?"—":Math.round(health)+"%")+'</b></div></div><div class="battery-metrics"><div><small>DESIGN CAPACITY</small><b>'+cap(b.design_capacity_mwh)+'</b></div><div><small>FULL CHARGE CAPACITY</small><b>'+cap(b.full_charge_capacity_mwh)+'</b></div><div><small>WEAR LEVEL</small><b>'+(wear===null?"Tidak tersedia":wear.toFixed(1)+"%")+'</b></div><div><small>CYCLE COUNT</small><b>'+(b.cycle_count===null||b.cycle_count===undefined?"Tidak tersedia":esc(b.cycle_count))+'</b></div></div><p class="battery-disclaimer">Sumber: '+esc(b.source||"Windows Agent")+'. Persentase kesehatan dihitung dari full charge capacity ÷ design capacity. Ini estimasi kapasitas, bukan uji durasi pakai atau diagnosis kerusakan fisik.</p><button type="button" id="saveBatteryResult">Simpan hasil ke catatan pemeriksaan</button></div>';
- $("#saveBatteryResult").onclick=()=>{notes.battery="Level: "+chargeText+"; Status: "+chargeState+"; Health: "+(health===null?"N/A":health.toFixed(1)+"%")+"; Wear: "+(wear===null?"N/A":wear.toFixed(1)+"%")+"; Design: "+cap(b.design_capacity_mwh)+"; Full charge: "+cap(b.full_charge_capacity_mwh)+"; Cycle count: "+(b.cycle_count??"N/A");persist();$("#saveBatteryResult").textContent="Hasil tersimpan";};
-};
+ const chemistry={1:"Lainnya",2:"Tidak diketahui",3:"Lead Acid",4:"Nickel Cadmium",5:"Nickel Metal Hydride",6:"Lithium-ion",7:"Zinc Air",8:"Lithium Polymer"};
+ const rate=val(b.rate_w),rateLabel=rate===null?"Tidak tersedia":(rate>0?"+":"")+fmt(Math.abs(rate)," W",2)+(b.charging===true?" (pengisian)":b.discharging===true?" (pemakaian)":"");
+ const rows=[
+ ["Nama baterai",b.name],["Pabrikan",b.manufacturer],["Nomor seri",b.serial_number],
+ ["Tanggal produksi",b.manufacture_date],["ID perangkat",b.device_id],
+ ["Kimia baterai",chemistry[b.chemistry_code]||b.chemistry_code],
+ ["Unique ID",b.unique_id],["Configured Capacity",cap(b.configured_capacity_mwh)],
+ ["Design Voltage",fmt(val(b.designed_voltage_mv)===null?null:val(b.designed_voltage_mv)/1000," V",2)],
+ ["Tegangan saat ini",fmt(b.voltage_v," V",2)],["Arus pengisian/pemakaian",rateLabel],
+ ["Status Windows",b.battery_status],["Power Online",b.power_online===true?"Ya":b.power_online===false?"Tidak":"Tidak tersedia"],
+ ["Critical flag",b.critical===true?"Ya":b.critical===false?"Tidak":"Tidak tersedia"]
+ ];
+ out.innerHTML='<div class="battery-live-head"><div><small>LEVEL BATERAI SAAT INI</small><strong>'+chargeText+'</strong><span>'+esc(chargeState)+'</span></div><div class="battery-live-icon">▰</div></div><div class="battery-result"><div class="battery-health '+level+'"><div><small>BATTERY HEALTH</small><strong>'+(health===null?"Tidak tersedia":fmt(health,"% ",1))+'</strong><span>'+(health===null?"Kapasitas tidak dilaporkan firmware":health>=80?"Kapasitas masih baik":health>=60?"Kapasitas mulai menurun":"Kapasitas menurun signifikan")+'</span></div><div class="battery-ring" style="--health:'+(health===null?0:health)+'%"><b>'+(health===null?"—":fmt(health,"%"))+'</b></div></div><div class="battery-metrics"><div><small>DESIGN CAPACITY</small><b>'+cap(b.design_capacity_mwh)+'</b></div><div><small>FULL CHARGE CAPACITY</small><b>'+cap(b.full_charge_capacity_mwh)+'</b></div><div><small>CURRENT CAPACITY</small><b>'+cap(b.remaining_capacity_mwh)+'</b></div><div><small>WEAR LEVEL</small><b>'+(wear===null?"Tidak tersedia":fmt(wear,"% ",1))+'</b></div><div><small>CYCLE COUNT</small><b>'+fmt(b.cycle_count)+'</b></div><div><small>VOLTAGE</small><b>'+fmt(b.voltage_v," V",2)+'</b></div></div><div class="battery-detail-table"><h4>Informasi baterai lengkap</h4>'+rows.map(([k,v])=>'<div class="battery-detail-row"><span>'+esc(k)+'</span><b>'+esc(v===null||v===undefined||v===""?"Tidak tersedia":v)+'</b></div>').join("")+'</div><p class="battery-disclaimer">Sumber: '+esc(b.source||"Windows Agent")+'. Battery Health = Full Charge Capacity ÷ Design Capacity. Data yang tidak disediakan firmware ditampilkan sebagai Tidak tersedia. Nilai ini bukan diagnosis kerusakan fisik atau estimasi durasi pakai.</p><button type="button" id="saveBatteryResult">Simpan hasil ke catatan pemeriksaan</button></div>';
+ $("#saveBatteryResult").onclick=()=>{notes.battery="Level: "+chargeText+"; Status: "+chargeState+"; Health: "+(health===null?"N/A":fmt(health,"% ",1))+"; Wear: "+(wear===null?"N/A":fmt(wear,"% ",1))+"; Design: "+cap(b.design_capacity_mwh)+"; Full charge: "+cap(b.full_charge_capacity_mwh)+"; Current: "+cap(b.remaining_capacity_mwh)+"; Voltage: "+fmt(b.voltage_v," V",2)+"; Rate: "+rateLabel+"; Cycle count: "+fmt(b.cycle_count);persist();$("#saveBatteryResult").textContent="Hasil tersimpan";};
+
 const connectAgent=async()=>{
  connect.disabled=true;stateEl.textContent="Menghubungkan…";
  try{
